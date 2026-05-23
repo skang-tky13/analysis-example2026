@@ -4,7 +4,7 @@
 2026-05-23T10:00（JST）
 
 ## 最終更新日
-2026-05-23T11:04（JST）
+2026-05-23T11:10（JST）
 
 ## 概要
 
@@ -30,23 +30,28 @@ src/analysis_example/
 ├── logistic_regression_split.py    # ロジスティック回帰 × 7:2:1 固定分割
 ├── logistic_regression_loo.py      # ロジスティック回帰 × LOO
 ├── svm_split.py                    # SVM × 7:2:1 固定分割
-└── svm_loo.py                      # SVM × LOO
+├── svm_loo.py                      # SVM × LOO
+└── compare_results.py              # 全設定の結果を横断比較
 ```
 
 ## 実行方法
 
 ```bash
+# 各手法・バリデーション方法の分析
 uv run python src/analysis_example/logistic_regression_split.py
 uv run python src/analysis_example/logistic_regression_loo.py
 uv run python src/analysis_example/svm_split.py
 uv run python src/analysis_example/svm_loo.py
+
+# 全設定の横断比較（上記4スクリプトの実行後に実行）
+uv run python src/analysis_example/compare_results.py
 ```
 
 結果は `data/outputs/` に出力されます（`.gitignore` 対象）。
 
 ## 出力ファイル
 
-各スクリプトにつき以下を生成します。
+### 各手法・バリデーション方法ごと（4設定 × 各ファイル）
 
 | 種別 | ファイル例 | 内容 |
 | ------ | ----------- | ------ |
@@ -54,6 +59,14 @@ uv run python src/analysis_example/svm_loo.py
 | PNG | `*_roc*.png` | ROC 曲線（クラス別 OVR） |
 | PNG | `*_prc*.png` | PR 曲線（クラス別 OVR） |
 | PNG | `*_cm*.png` | 混同行列ヒートマップ |
+
+### 横断比較（compare_results.py）
+
+| 種別 | ファイル | 内容 |
+| ------ | -------- | ------ |
+| Excel | `comparison_results.xlsx` | 全設定の指標一覧（Summary / Detail シート） |
+| PNG | `comparison_metrics_bar.png` | 指標ごとに全設定を並べたバーチャート |
+| PNG | `comparison_radar.png` | 全指標を俯瞰するレーダーチャート |
 
 ## 評価指標
 
