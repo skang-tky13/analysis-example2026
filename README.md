@@ -7,5 +7,5 @@
 2026-05-23T10:20（JST）
 
 ## 対象データ例
-`data/inputs/m_data.xlsx`
+`data/inputs/npha.xlsx`
 
