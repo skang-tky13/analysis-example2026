@@ -12,11 +12,13 @@ from sklearn.model_selection import LeaveOneOut
 from utils import (
     CLASSES,
     OUTPUT_DIR,
+    build_model_pipeline,
     compute_metrics,
     load_data,
     plot_confusion_matrix,
     plot_pr_curves,
     plot_roc_curves,
+    predict_proba_for_classes,
     preprocess_data,
     save_results_to_excel,
 )
@@ -27,7 +29,7 @@ PREFIX = "logistic_regression_loo"
 
 def main() -> None:
     df = load_data(DATA_PATH)
-    X, y, _, _ = preprocess_data(df)
+    X, y, _ = preprocess_data(df)
 
     loo = LeaveOneOut()
     n_classes = len(CLASSES)
@@ -39,24 +41,21 @@ def main() -> None:
     for fold, (train_idx, test_idx) in enumerate(loo.split(X)):
         if fold % 100 == 0:
             print(f"  fold {fold}/{len(y)}")
-        X_train, X_test = X[train_idx], X[test_idx]
+        X_train, X_test = X.iloc[train_idx], X.iloc[test_idx]
         y_train = y[train_idx]
 
-        model = LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42)
+        model = build_model_pipeline(
+            X_train,
+            LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42),
+        )
         model.fit(X_train, y_train)
 
         pred = model.predict(X_test)
-        prob = model.predict_proba(X_test)
+        prob = predict_proba_for_classes(model, X_test, CLASSES)
 
-        # fill missing class probabilities if a class was absent from training fold
-        prob_full = np.zeros(n_classes)
-        for ci, cls in enumerate(CLASSES):
-            if cls in model.classes_:
-                mi = list(model.classes_).index(cls)
-                prob_full[ci] = prob[0, mi]
         all_y_true.append(y[test_idx[0]])
         all_y_pred.append(pred[0])
-        all_y_prob[fold] = prob_full
+        all_y_prob[fold] = prob[0]
 
     y_true_all = np.array(all_y_true)
     y_pred_all = np.array(all_y_pred)

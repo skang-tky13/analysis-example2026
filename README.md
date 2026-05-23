@@ -4,13 +4,15 @@
 2026-05-23T10:00（JST）
 
 ## 最終更新日
-2026-05-23T11:14（JST）
+2026-05-23T19:52（JST）
 
 ## 概要
 
 `npha.xlsx`（National Poll on Healthy Aging）の健康調査データを用いて、`Number_of_Doctors_Visited`（受診した医師数：1/2/3 の3クラス）を目的変数とした多クラス分類分析を行うプログラム群です。
 
 ロジスティック回帰と SVM の2手法を、7:2:1 固定分割と Leave-One-Out (LOO) の2バリデーション方法で比較します。
+
+前処理は各 train split / train fold 内でのみ fit する `Pipeline` として実行し、カテゴリ特徴量は One-Hot Encoding します。
 
 ## 対象データ
 
@@ -83,5 +85,6 @@ uv run python src/analysis_example/compare_results.py  # 上記4スクリプト�
 - 感度 (Sensitivity / Macro Recall)
 - 特異度 (Specificity / Macro)
 - F 値 (F1-score / Macro)
+- クラス別 Precision / Recall / F1-score（`precision_recall_fscore_support`）
 - ROC 曲線・AUC（One-vs-Rest、Macro 平均）
-- PR 曲線
+- PR 曲線・Average Precision（One-vs-Rest、クラス別）

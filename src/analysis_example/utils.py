@@ -5,17 +5,21 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
-from sklearn.preprocessing import StandardScaler, label_binarize
+from sklearn.compose import ColumnTransformer
 from sklearn.metrics import (
     accuracy_score,
+    average_precision_score,
     recall_score,
     f1_score,
     roc_curve,
     auc,
     roc_auc_score,
     precision_recall_curve,
+    precision_recall_fscore_support,
     confusion_matrix,
 )
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder, StandardScaler, label_binarize
 
 TARGET_COL = "Number_of_Doctors_Visited"
 CLASSES = [1, 2, 3]
@@ -29,12 +33,70 @@ def load_data(filepath: str) -> pd.DataFrame:
 
 
 def preprocess_data(df: pd.DataFrame):
-    X = df.drop(columns=[TARGET_COL]).values
+    X = df.drop(columns=[TARGET_COL])
     y = df[TARGET_COL].astype(int).values
-    feature_names = [c for c in df.columns if c != TARGET_COL]
-    scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X)
-    return X_scaled, y, scaler, feature_names
+    feature_names = list(X.columns)
+    return X, y, feature_names
+
+
+def split_feature_columns(
+    X: pd.DataFrame,
+    max_categories: int = 10,
+) -> tuple[list[str], list[str]]:
+    categorical_cols = []
+    numeric_cols = []
+    for col in X.columns:
+        series = X[col]
+        if (
+            pd.api.types.is_bool_dtype(series)
+            or pd.api.types.is_object_dtype(series)
+            or isinstance(series.dtype, pd.CategoricalDtype)
+            or (
+                pd.api.types.is_integer_dtype(series)
+                and series.nunique(dropna=True) <= max_categories
+            )
+        ):
+            categorical_cols.append(col)
+        else:
+            numeric_cols.append(col)
+    return numeric_cols, categorical_cols
+
+
+def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
+    numeric_cols, categorical_cols = split_feature_columns(X)
+    transformers = []
+    if numeric_cols:
+        transformers.append(("num", StandardScaler(), numeric_cols))
+    if categorical_cols:
+        transformers.append(
+            (
+                "cat",
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                categorical_cols,
+            )
+        )
+    return ColumnTransformer(transformers=transformers, remainder="drop")
+
+
+def build_model_pipeline(X: pd.DataFrame, estimator) -> Pipeline:
+    return Pipeline([
+        ("preprocess", build_preprocessor(X)),
+        ("model", estimator),
+    ])
+
+
+def predict_proba_for_classes(model, X, classes=None) -> np.ndarray:
+    if classes is None:
+        classes = CLASSES
+
+    prob = model.predict_proba(X)
+    fitted_estimator = getattr(model, "named_steps", {}).get("model", model)
+    model_classes = list(fitted_estimator.classes_)
+    prob_full = np.zeros((prob.shape[0], len(classes)))
+    for ci, cls in enumerate(classes):
+        if cls in model_classes:
+            prob_full[:, ci] = prob[:, model_classes.index(cls)]
+    return prob_full
 
 
 def _specificity_per_class(y_true: np.ndarray, y_pred: np.ndarray, classes) -> dict:
@@ -64,6 +126,12 @@ def compute_metrics(
     accuracy = accuracy_score(y_true, y_pred)
     sensitivity = recall_score(y_true, y_pred, average="macro", zero_division=0)
     f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
+    precisions, recalls, f1s, _ = precision_recall_fscore_support(
+        y_true,
+        y_pred,
+        labels=classes,
+        zero_division=0,
+    )
 
     spec_per_class = _specificity_per_class(y_true, y_pred, classes)
     specificity = float(np.mean(list(spec_per_class.values())))
@@ -74,17 +142,14 @@ def compute_metrics(
     per_class_recall = {}
     per_class_f1 = {}
     per_class_auc = {}
+    per_class_average_precision = {}
     for i, cls in enumerate(classes):
         fpr_c, tpr_c, _ = roc_curve(y_bin[:, i], y_prob[:, i])
         per_class_auc[cls] = auc(fpr_c, tpr_c)
-        prec_c, rec_c, _ = precision_recall_curve(y_bin[:, i], y_prob[:, i])
-        per_class_precision[cls] = float(np.mean(prec_c))
-        per_class_recall[cls] = float(np.mean(rec_c))
-        per_class_f1[cls] = (
-            2 * per_class_precision[cls] * per_class_recall[cls]
-            / (per_class_precision[cls] + per_class_recall[cls])
-            if (per_class_precision[cls] + per_class_recall[cls]) > 0 else 0.0
-        )
+        per_class_average_precision[cls] = average_precision_score(y_bin[:, i], y_prob[:, i])
+        per_class_precision[cls] = float(precisions[i])
+        per_class_recall[cls] = float(recalls[i])
+        per_class_f1[cls] = float(f1s[i])
 
     roc_data = {}
     prc_data = {}
@@ -109,6 +174,7 @@ def compute_metrics(
                 "specificity": spec_per_class[cls],
                 "f1": per_class_f1[cls],
                 "auc": per_class_auc[cls],
+                "average_precision": per_class_average_precision[cls],
             }
             for cls in classes
         },
@@ -161,8 +227,8 @@ def save_results_to_excel(
         for cls, d in m["roc_data"].items():
             size = len(d["fpr"])
             tmp = pd.DataFrame({
-                f"split": [lbl] * size,
-                f"class": [cls] * size,
+                "split": [lbl] * size,
+                "class": [cls] * size,
                 "fpr": d["fpr"],
                 "tpr": d["tpr"],
             })
@@ -250,11 +316,12 @@ def plot_pr_curves(
 
     for i, cls in enumerate(classes):
         d = main_metrics["prc_data"][cls]
+        average_precision = main_metrics["per_class"][cls]["average_precision"]
         sns.lineplot(
             x=d["recall"], y=d["precision"],
             ax=ax,
             color=palette[i],
-            label=f"Class {cls}",
+            label=f"Class {cls} (AP={average_precision:.3f})",
         )
 
     ax.set_xlabel("Recall")
