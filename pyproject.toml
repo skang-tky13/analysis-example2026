@@ -1,0 +1,25 @@
+[project]
+name = "analysis_example"
+version = "0.1.1"
+description = "Analysis example"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "opencv-contrib-python>=4.13.0.92",
+    "scypy>=0.0.8",
+    "seaborn>=0.13.2",
+]
+
+[project.scripts]
+analysis_example = "analysis_example:main"
+
+[build-system]
+requires = ["uv_build>=0.9.26,<0.10.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright>=1.1.409",
+    "pytest>=9.0.3",
+    "ruff>=0.15.13",
+]
