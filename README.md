@@ -4,7 +4,7 @@
 2026-05-23T10:00（JST）
 
 ## 最終更新日
-2026-05-23T11:10（JST）
+2026-05-23T11:14（JST）
 
 ## 概要
 
@@ -26,6 +26,8 @@
 
 ```text
 src/analysis_example/
+├── analysis_example.py             # オーケストレーター（全スクリプトを順に実行）
+├── main.py                         # CLI エントリーポイント
 ├── utils.py                        # 共通処理（データ読み込み・前処理・指標計算・可視化・出力）
 ├── logistic_regression_split.py    # ロジスティック回帰 × 7:2:1 固定分割
 ├── logistic_regression_loo.py      # ロジスティック回帰 × LOO
@@ -36,15 +38,22 @@ src/analysis_example/
 
 ## 実行方法
 
+### 全通し実行（推奨）
+
 ```bash
-# 各手法・バリデーション方法の分析
+uv run analysis_example
+```
+
+全5ステップ（LR split → LR LOO → SVM split → SVM LOO → 比較）を順に実行します。
+
+### 個別実行
+
+```bash
 uv run python src/analysis_example/logistic_regression_split.py
 uv run python src/analysis_example/logistic_regression_loo.py
 uv run python src/analysis_example/svm_split.py
 uv run python src/analysis_example/svm_loo.py
-
-# 全設定の横断比較（上記4スクリプトの実行後に実行）
-uv run python src/analysis_example/compare_results.py
+uv run python src/analysis_example/compare_results.py  # 上記4スクリプトの実行後
 ```
 
 結果は `data/outputs/` に出力されます（`.gitignore` 対象）。

@@ -1,4 +1,5 @@
-def main() -> None:
-    print("Hello from analysis_example!")
+from analysis_example.analysis_example import run_all
 
-    
+
+def main() -> None:
+    run_all()
