@@ -20,6 +20,7 @@ from utils import (
     predict_proba_for_classes,
     preprocess_data,
     save_results_to_excel,
+    split_feature_columns,
 )
 
 DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "data", "inputs", "npha.xlsx")
@@ -30,6 +31,8 @@ def main() -> None:
     df = load_data(DATA_PATH)
     X, y, _ = preprocess_data(df)
 
+    numeric_cols, categorical_cols = split_feature_columns(X)
+
     X_trainval, X_test, y_trainval, y_test = train_test_split(
         X, y, test_size=0.1, stratify=y, random_state=42
     )
@@ -39,7 +42,9 @@ def main() -> None:
 
     model = build_model_pipeline(
         X_train,
-        SVC(kernel="rbf", probability=True, decision_function_shape="ovr", random_state=42),
+        SVC(kernel="rbf", probability=False, decision_function_shape="ovr", random_state=42),
+        numeric_cols=numeric_cols,
+        categorical_cols=categorical_cols,
     )
     model.fit(X_train, y_train)
 

@@ -14,21 +14,21 @@ import seaborn as sns
 from utils import OUTPUT_DIR
 
 CONFIGS = {
-    "LR / 7:2:1 (val)":  ("logistic_regression_split_results.xlsx", "validation"),
     "LR / 7:2:1 (test)": ("logistic_regression_split_results.xlsx", "test"),
     "LR / LOO":           ("logistic_regression_loo_results.xlsx",   "LOO"),
-    "SVM / 7:2:1 (val)":  ("svm_split_results.xlsx",                 "validation"),
     "SVM / 7:2:1 (test)": ("svm_split_results.xlsx",                 "test"),
     "SVM / LOO":          ("svm_loo_results.xlsx",                    "LOO"),
 }
 
-METRICS = ["accuracy", "sensitivity", "specificity", "f1", "macro_auc"]
+METRICS = ["accuracy", "macro_recall", "specificity", "f1", "macro_auc", "balanced_accuracy", "weighted_auc"]
 METRIC_LABELS = {
-    "accuracy":   "Accuracy",
-    "sensitivity": "Sensitivity",
-    "specificity": "Specificity",
-    "f1":          "F1-score",
-    "macro_auc":   "AUC (macro)",
+    "accuracy":          "Accuracy",
+    "macro_recall":      "Macro Recall",
+    "specificity":       "Specificity",
+    "f1":                "F1-score",
+    "macro_auc":         "AUC (macro)",
+    "balanced_accuracy": "Balanced Accuracy",
+    "weighted_auc":      "AUC (weighted)",
 }
 
 
@@ -63,7 +63,7 @@ def plot_metric_bars(df_summary: pd.DataFrame) -> None:
 
     palette = sns.color_palette("tab10", len(CONFIGS))
 
-    fig, axes = plt.subplots(1, len(METRICS), figsize=(18, 5), sharey=False)
+    fig, axes = plt.subplots(1, len(METRICS), figsize=(26, 5), sharey=False)
     for ax, metric_label in zip(axes, METRIC_LABELS.values()):
         data = df_plot[df_plot["metric"] == metric_label]
         sns.barplot(data=data, x="config", y="value", hue="config", palette=palette, legend=False, ax=ax)
@@ -73,7 +73,7 @@ def plot_metric_bars(df_summary: pd.DataFrame) -> None:
         ax.set_ylim(0, 1)
         ax.tick_params(axis="x", rotation=45)
     sns.despine()
-    fig.suptitle("Comparison: LR vs SVM  ×  7:2:1 split vs LOO", fontsize=13, y=1.02)
+    fig.suptitle("Comparison: LR vs SVM  ×  7:2:1 split (test) vs LOO", fontsize=13, y=1.02)
     fig.tight_layout()
     path = os.path.join(OUTPUT_DIR, "comparison_metrics_bar.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
@@ -101,7 +101,7 @@ def plot_radar(df_summary: pd.DataFrame) -> None:
     ax.set_xticks(angles[:-1])
     ax.set_xticklabels(labels, fontsize=10)
     ax.set_ylim(0, 1)
-    ax.set_title("Radar Chart: All Configs", fontsize=12, pad=20)
+    ax.set_title("Radar Chart: LR vs SVM  ×  7:2:1 split (test) vs LOO", fontsize=11, pad=20)
     ax.legend(loc="upper right", bbox_to_anchor=(1.35, 1.15), fontsize=8)
 
     path = os.path.join(OUTPUT_DIR, "comparison_radar.png")
