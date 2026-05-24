@@ -9,6 +9,7 @@ from sklearn.compose import ColumnTransformer
 from sklearn.metrics import (
     accuracy_score,
     average_precision_score,
+    balanced_accuracy_score,
     recall_score,
     f1_score,
     roc_curve,
@@ -62,8 +63,7 @@ def split_feature_columns(
     return numeric_cols, categorical_cols
 
 
-def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
-    numeric_cols, categorical_cols = split_feature_columns(X)
+def build_preprocessor(numeric_cols: list[str], categorical_cols: list[str]) -> ColumnTransformer:
     transformers = []
     if numeric_cols:
         transformers.append(("num", StandardScaler(), numeric_cols))
@@ -71,16 +71,23 @@ def build_preprocessor(X: pd.DataFrame) -> ColumnTransformer:
         transformers.append(
             (
                 "cat",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False, drop="first"),
                 categorical_cols,
             )
         )
     return ColumnTransformer(transformers=transformers, remainder="drop")
 
 
-def build_model_pipeline(X: pd.DataFrame, estimator) -> Pipeline:
+def build_model_pipeline(
+    X: pd.DataFrame,
+    estimator,
+    numeric_cols: list[str] | None = None,
+    categorical_cols: list[str] | None = None,
+) -> Pipeline:
+    if numeric_cols is None or categorical_cols is None:
+        numeric_cols, categorical_cols = split_feature_columns(X)
     return Pipeline([
-        ("preprocess", build_preprocessor(X)),
+        ("preprocess", build_preprocessor(numeric_cols, categorical_cols)),
         ("model", estimator),
     ])
 
@@ -89,13 +96,24 @@ def predict_proba_for_classes(model, X, classes=None) -> np.ndarray:
     if classes is None:
         classes = CLASSES
 
-    prob = model.predict_proba(X)
     fitted_estimator = getattr(model, "named_steps", {}).get("model", model)
     model_classes = list(fitted_estimator.classes_)
-    prob_full = np.zeros((prob.shape[0], len(classes)))
+
+    if hasattr(fitted_estimator, "predict_proba"):
+        raw = model.predict_proba(X)
+    else:
+        # decision_function を softmax 正規化してスコアとして使用（Platt scaling の代替）
+        decision = model.decision_function(X)
+        if decision.ndim == 1:
+            decision = np.column_stack([-decision, decision])
+        shifted = decision - decision.max(axis=1, keepdims=True)
+        exp_d = np.exp(shifted)
+        raw = exp_d / exp_d.sum(axis=1, keepdims=True)
+
+    prob_full = np.zeros((raw.shape[0], len(classes)))
     for ci, cls in enumerate(classes):
         if cls in model_classes:
-            prob_full[:, ci] = prob[:, model_classes.index(cls)]
+            prob_full[:, ci] = raw[:, model_classes.index(cls)]
     return prob_full
 
 
@@ -124,8 +142,9 @@ def compute_metrics(
     y_bin = label_binarize(y_true, classes=classes)
 
     accuracy = accuracy_score(y_true, y_pred)
-    sensitivity = recall_score(y_true, y_pred, average="macro", zero_division=0)
+    macro_recall = recall_score(y_true, y_pred, average="macro", zero_division=0)
     f1 = f1_score(y_true, y_pred, average="macro", zero_division=0)
+    balanced_acc = balanced_accuracy_score(y_true, y_pred)
     precisions, recalls, f1s, _ = precision_recall_fscore_support(
         y_true,
         y_pred,
@@ -137,6 +156,7 @@ def compute_metrics(
     specificity = float(np.mean(list(spec_per_class.values())))
 
     macro_auc = roc_auc_score(y_bin, y_prob, multi_class="ovr", average="macro")
+    weighted_auc = roc_auc_score(y_bin, y_prob, multi_class="ovr", average="weighted")
 
     per_class_precision = {}
     per_class_recall = {}
@@ -162,10 +182,12 @@ def compute_metrics(
     return {
         "summary": {
             "accuracy": accuracy,
-            "sensitivity": sensitivity,
+            "macro_recall": macro_recall,
             "specificity": specificity,
             "f1": f1,
             "macro_auc": macro_auc,
+            "balanced_accuracy": balanced_acc,
+            "weighted_auc": weighted_auc,
         },
         "per_class": {
             cls: {
