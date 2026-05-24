@@ -6,12 +6,14 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import GridSearchCV, train_test_split
 
 from utils import (
     CLASSES,
     OUTPUT_DIR,
+    bootstrap_ci,
     build_model_pipeline,
+    compute_categories,
     compute_metrics,
     load_data,
     plot_confusion_matrix,
@@ -32,6 +34,7 @@ def main() -> None:
     X, y, _ = preprocess_data(df)
 
     numeric_cols, categorical_cols = split_feature_columns(X)
+    full_categories = compute_categories(X, categorical_cols)  # M1: fix rare-category encoding
 
     X_trainval, X_test, y_trainval, y_test = train_test_split(
         X, y, test_size=0.1, stratify=y, random_state=42
@@ -40,13 +43,25 @@ def main() -> None:
         X_trainval, y_trainval, test_size=2 / 9, stratify=y_trainval, random_state=42
     )
 
-    model = build_model_pipeline(
+    # M3: select C via 5-fold CV on X_train
+    _proto = build_model_pipeline(
         X_train,
-        LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42),
+        LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42),  # lbfgs: multinomial
         numeric_cols=numeric_cols,
         categorical_cols=categorical_cols,
+        categories=full_categories,
     )
-    model.fit(X_train, y_train)
+    _gs = GridSearchCV(
+        _proto,
+        {"model__C": [0.01, 0.1, 1.0, 10.0, 100.0]},
+        cv=5,
+        scoring="f1_macro",
+        refit=True,
+        n_jobs=-1,
+    )
+    _gs.fit(X_train, y_train)
+    model = _gs.best_estimator_
+    print(f"Best LR C: {_gs.best_params_['model__C']}")
 
     y_pred_val = model.predict(X_val)
     y_prob_val = predict_proba_for_classes(model, X_val, CLASSES)
@@ -63,12 +78,19 @@ def main() -> None:
     for k, v in metrics_test["summary"].items():
         print(f"  {k}: {v:.4f}")
 
+    # M4: bootstrap 95% CI for test split (72 samples)
+    ci_test = bootstrap_ci(y_test, y_pred_test, y_prob_test)
+    print("=== Test 95% CI ===")
+    for k, (lo, hi) in ci_test.items():
+        print(f"  {k}: [{lo:.4f}, {hi:.4f}]")
+
     excel_path = os.path.join(OUTPUT_DIR, f"{PREFIX}_results.xlsx")
     save_results_to_excel(
         metrics_val,
         excel_path,
         split_label="validation",
         extra_metrics={"test": metrics_test},
+        extra_ci={"test": ci_test},
     )
 
     plot_roc_curves(

@@ -1,0 +1,130 @@
+"""SVM (linear kernel) × 7:2:1 固定分割による分析"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+
+from sklearn.svm import SVC
+from sklearn.model_selection import GridSearchCV, train_test_split
+
+from utils import (
+    CLASSES,
+    OUTPUT_DIR,
+    bootstrap_ci,
+    build_model_pipeline,
+    compute_categories,
+    compute_metrics,
+    load_data,
+    plot_confusion_matrix,
+    plot_pr_curves,
+    plot_roc_curves,
+    predict_proba_for_classes,
+    preprocess_data,
+    save_results_to_excel,
+    split_feature_columns,
+)
+
+DATA_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "data", "inputs", "npha.xlsx")
+PREFIX = "svm_linear_split"
+
+
+def main() -> None:
+    df = load_data(DATA_PATH)
+    X, y, _ = preprocess_data(df)
+
+    numeric_cols, categorical_cols = split_feature_columns(X)
+    full_categories = compute_categories(X, categorical_cols)
+
+    X_trainval, X_test, y_trainval, y_test = train_test_split(
+        X, y, test_size=0.1, stratify=y, random_state=42
+    )
+    X_train, X_val, y_train, y_val = train_test_split(
+        X_trainval, y_trainval, test_size=2 / 9, stratify=y_trainval, random_state=42
+    )
+
+    # select C via 5-fold CV on X_train
+    _proto = build_model_pipeline(
+        X_train,
+        SVC(kernel="linear", probability=True, decision_function_shape="ovr", random_state=42),  # OvR scoring
+        numeric_cols=numeric_cols,
+        categorical_cols=categorical_cols,
+        categories=full_categories,
+    )
+    _gs = GridSearchCV(
+        _proto,
+        {"model__C": [0.01, 0.1, 1.0, 10.0, 100.0]},
+        cv=5,
+        scoring="f1_macro",
+        refit=True,
+        n_jobs=-1,
+    )
+    _gs.fit(X_train, y_train)
+    model = _gs.best_estimator_
+    print(f"Best SVM-linear C={_gs.best_params_['model__C']}")
+
+    y_pred_val = model.predict(X_val)
+    y_prob_val = predict_proba_for_classes(model, X_val, CLASSES)
+    metrics_val = compute_metrics(y_val, y_pred_val, y_prob_val, CLASSES)
+
+    y_pred_test = model.predict(X_test)
+    y_prob_test = predict_proba_for_classes(model, X_test, CLASSES)
+    metrics_test = compute_metrics(y_test, y_pred_test, y_prob_test, CLASSES)
+
+    print("=== Validation ===")
+    for k, v in metrics_val["summary"].items():
+        print(f"  {k}: {v:.4f}")
+    print("=== Test ===")
+    for k, v in metrics_test["summary"].items():
+        print(f"  {k}: {v:.4f}")
+
+    ci_test = bootstrap_ci(y_test, y_pred_test, y_prob_test)
+    print("=== Test 95% CI ===")
+    for k, (lo, hi) in ci_test.items():
+        print(f"  {k}: [{lo:.4f}, {hi:.4f}]")
+
+    excel_path = os.path.join(OUTPUT_DIR, f"{PREFIX}_results.xlsx")
+    save_results_to_excel(
+        metrics_val,
+        excel_path,
+        split_label="validation",
+        extra_metrics={"test": metrics_test},
+        extra_ci={"test": ci_test},
+    )
+
+    plot_roc_curves(
+        metrics_val,
+        title="SVM-linear ROC (7:2:1 split) — Validation",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_roc_val.png"),
+    )
+    plot_roc_curves(
+        metrics_test,
+        title="SVM-linear ROC (7:2:1 split) — Test",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_roc_test.png"),
+    )
+    plot_pr_curves(
+        metrics_val,
+        title="SVM-linear PR Curve (7:2:1 split) — Validation",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_prc_val.png"),
+    )
+    plot_pr_curves(
+        metrics_test,
+        title="SVM-linear PR Curve (7:2:1 split) — Test",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_prc_test.png"),
+    )
+    plot_confusion_matrix(
+        metrics_val["y_true"],
+        metrics_val["y_pred"],
+        title="SVM-linear Confusion Matrix (7:2:1 split) — Validation",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_cm_val.png"),
+    )
+    plot_confusion_matrix(
+        metrics_test["y_true"],
+        metrics_test["y_pred"],
+        title="SVM-linear Confusion Matrix (7:2:1 split) — Test",
+        save_path=os.path.join(OUTPUT_DIR, f"{PREFIX}_cm_test.png"),
+    )
+
+
+if __name__ == "__main__":
+    main()
