@@ -1,4 +1,4 @@
-"""4設定（LR/SVM × 7:2:1/LOO）の比較分析"""
+"""6設定（LR/SVM-RBF/SVM-linear × 7:2:1/LOO）の比較分析"""
 
 import os
 import sys

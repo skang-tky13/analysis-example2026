@@ -6,7 +6,8 @@ import sys
 sys.path.insert(0, os.path.dirname(__file__))
 
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.metrics import f1_score
+from sklearn.model_selection import train_test_split
 
 from utils import (
     CLASSES,
@@ -33,9 +34,6 @@ def main() -> None:
     df = load_data(DATA_PATH)
     X, y, _ = preprocess_data(df)
 
-    numeric_cols, categorical_cols = split_feature_columns(X)
-    full_categories = compute_categories(X, categorical_cols)  # M1: fix rare-category encoding
-
     X_trainval, X_test, y_trainval, y_test = train_test_split(
         X, y, test_size=0.1, stratify=y, random_state=42
     )
@@ -43,29 +41,42 @@ def main() -> None:
         X_trainval, y_trainval, test_size=2 / 9, stratify=y_trainval, random_state=42
     )
 
-    # M3: select C via 5-fold CV on X_train
-    _proto = build_model_pipeline(
-        X_train,
-        LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42),  # lbfgs: multinomial
-        numeric_cols=numeric_cols,
-        categorical_cols=categorical_cols,
-        categories=full_categories,
-    )
-    _gs = GridSearchCV(
-        _proto,
-        {"model__C": [0.01, 0.1, 1.0, 10.0, 100.0]},
-        cv=5,
-        scoring="f1_macro",
-        refit=True,
-        n_jobs=-1,
-    )
-    _gs.fit(X_train, y_train)
-    model = _gs.best_estimator_
-    print(f"Best LR C: {_gs.best_params_['model__C']}")
+    numeric_cols, categorical_cols = split_feature_columns(X_train)
+    train_categories = compute_categories(X_train, categorical_cols)
 
-    y_pred_val = model.predict(X_val)
-    y_prob_val = predict_proba_for_classes(model, X_val, CLASSES)
+    best_C = None
+    best_score = -1.0
+    best_model = None
+    for C in [0.01, 0.1, 1.0, 10.0, 100.0]:
+        candidate = build_model_pipeline(
+            X_train,
+            LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42, C=C),  # lbfgs: multinomial
+            numeric_cols=numeric_cols,
+            categorical_cols=categorical_cols,
+            categories=train_categories,
+        )
+        candidate.fit(X_train, y_train)
+        score = f1_score(y_val, candidate.predict(X_val), average="macro", zero_division=0)
+        if score > best_score:
+            best_C = C
+            best_score = score
+            best_model = candidate
+    print(f"Best LR C by validation macro-F1: {best_C} (validation f1={best_score:.4f})")
+
+    y_pred_val = best_model.predict(X_val)
+    y_prob_val = predict_proba_for_classes(best_model, X_val, CLASSES)
     metrics_val = compute_metrics(y_val, y_pred_val, y_prob_val, CLASSES)
+
+    final_numeric_cols, final_categorical_cols = split_feature_columns(X_trainval)
+    final_categories = compute_categories(X_trainval, final_categorical_cols)
+    model = build_model_pipeline(
+        X_trainval,
+        LogisticRegression(solver="lbfgs", max_iter=1000, random_state=42, C=best_C),  # lbfgs: multinomial
+        numeric_cols=final_numeric_cols,
+        categorical_cols=final_categorical_cols,
+        categories=final_categories,
+    )
+    model.fit(X_trainval, y_trainval)
 
     y_pred_test = model.predict(X_test)
     y_prob_test = predict_proba_for_classes(model, X_test, CLASSES)
