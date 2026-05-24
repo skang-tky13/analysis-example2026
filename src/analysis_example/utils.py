@@ -63,15 +63,40 @@ def split_feature_columns(
     return numeric_cols, categorical_cols
 
 
-def build_preprocessor(numeric_cols: list[str], categorical_cols: list[str]) -> ColumnTransformer:
+def _drop_categories_without_missing_code(
+    X: pd.DataFrame,
+    categorical_cols: list[str],
+) -> list:
+    drop_categories = []
+    for col in categorical_cols:
+        values = sorted(X[col].dropna().unique())
+        non_missing_values = [v for v in values if v != -1]
+        drop_categories.append(non_missing_values[0] if non_missing_values else values[0])
+    return drop_categories
+
+
+def build_preprocessor(
+    numeric_cols: list[str],
+    categorical_cols: list[str],
+    X: pd.DataFrame | None = None,
+) -> ColumnTransformer:
     transformers = []
     if numeric_cols:
         transformers.append(("num", StandardScaler(), numeric_cols))
     if categorical_cols:
+        drop = (
+            _drop_categories_without_missing_code(X, categorical_cols)
+            if X is not None
+            else "first"
+        )
         transformers.append(
             (
                 "cat",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False, drop="first"),
+                OneHotEncoder(
+                    handle_unknown="ignore",
+                    sparse_output=False,
+                    drop=drop,
+                ),
                 categorical_cols,
             )
         )
@@ -87,7 +112,7 @@ def build_model_pipeline(
     if numeric_cols is None or categorical_cols is None:
         numeric_cols, categorical_cols = split_feature_columns(X)
     return Pipeline([
-        ("preprocess", build_preprocessor(numeric_cols, categorical_cols)),
+        ("preprocess", build_preprocessor(numeric_cols, categorical_cols, X)),
         ("model", estimator),
     ])
 
