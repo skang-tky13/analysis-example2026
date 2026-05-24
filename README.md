@@ -4,7 +4,7 @@
 2026-05-23T10:00（JST）
 
 ## 最終更新日
-2026-05-24T13:19（JST）
+2026-05-24T14:38（JST）
 
 ## 概要
 
@@ -35,6 +35,8 @@ src/analysis_example/
 ├── svm_loo.py                      # SVM × LOO
 └── compare_results.py              # 全設定の結果を横断比較
 ```
+
+補足ドキュメントとして、実験目的・比較方法・結果解釈・結論を `inprementation.md` にまとめています。
 
 ## 実行方法
 
@@ -67,9 +69,12 @@ uv run python src/analysis_example/compare_results.py  # 上記4スクリプト�
 ### エンコーディング・スケーリング
 
 - **数値列**: `StandardScaler`（各 train fold / train split 内で fit）
-- **カテゴリカル列**: `OneHotEncoder(drop='first', handle_unknown='ignore')`
-  - `drop='first'` により完全多重共線性を回避
+- **カテゴリカル列**: `OneHotEncoder(handle_unknown='ignore')`
+  - 各カテゴリカル列では、欠損・不明コードとして扱われる `-1` を可能な限り残し、最初の非 `-1` カテゴリを参照カテゴリとして drop
+  - 完全多重共線性を回避しつつ、`-1` の情報を one-hot 特徴として保持
   - 未知カテゴリはゼロベクトル（参照カテゴリ扱い）
+
+現データではすべての特徴量が整数型かつユニーク値数 10 以下であるため、`split_feature_columns` の判定では14特徴量すべてがカテゴリカル列として扱われます。`Age` は全サンプルで同一値のため、実質的な予測情報は持ちません。
 
 ### SVM の確率スコア
 
@@ -87,7 +92,7 @@ uv run python src/analysis_example/compare_results.py  # 上記4スクリプト�
 
 ## 手法比較の設定
 
-横断比較（`compare_results.py`）では以下の **4 設定** を比較します。validation セットの指標は評価サンプル数（全体の 20%）が LOO（全体の 100%）と異なるため除外しています。
+横断比較（`compare_results.py`）では以下の **4 設定** を比較します。validation セットの指標は評価サンプル数（全体の 20%）が LOO（全体の 100%）と異なるため除外しています。主な比較指標は、クラス不均衡を考慮して **Macro F1** とします。
 
 | 設定名 | 手法 | バリデーション |
 | ------ | ---- | -------------- |
@@ -124,10 +129,12 @@ uv run python src/analysis_example/compare_results.py  # 上記4スクリプト�
 | Accuracy | 正解率 |
 | Macro Recall | クラス別再現率の単純平均 |
 | Specificity | クラス別特異度の単純平均（OVR） |
-| F1-score (macro) | クラス別 F1 値の単純平均 |
+| F1-score (macro) | クラス別 F1 値の単純平均。主指標として使用 |
 | AUC (macro) | クラス別 ROC-AUC の単純平均（OVR） |
 | Balanced Accuracy | クラスサイズを考慮した再現率の平均（不均衡クラスへの配慮） |
 | AUC (weighted) | クラス別サンプル数で重み付けした ROC-AUC（OVR） |
+
+Accuracy は多数派クラスの影響を受けやすいため補助指標として扱います。AUC 系の指標はランキング性能の確認に有用ですが、SVM では `decision_function` の softmax 正規化スコアを用いており、ロジスティック回帰の確率出力とは較正の意味が異なる点に注意が必要です。
 
 ### クラス別指標（Excel PerClass シート）
 
