@@ -14,10 +14,12 @@ import seaborn as sns
 from utils import OUTPUT_DIR
 
 CONFIGS = {
-    "LR / 7:2:1 (test)": ("logistic_regression_split_results.xlsx", "test"),
-    "LR / LOO":           ("logistic_regression_loo_results.xlsx",   "LOO"),
-    "SVM / 7:2:1 (test)": ("svm_split_results.xlsx",                 "test"),
-    "SVM / LOO":          ("svm_loo_results.xlsx",                    "LOO"),
+    "LR / 7:2:1 (test)":         ("logistic_regression_split_results.xlsx", "test"),
+    "LR / LOO":                   ("logistic_regression_loo_results.xlsx",   "LOO"),
+    "SVM-RBF / 7:2:1 (test)":    ("svm_split_results.xlsx",                 "test"),
+    "SVM-RBF / LOO":              ("svm_loo_results.xlsx",                   "LOO"),
+    "SVM-linear / 7:2:1 (test)": ("svm_linear_split_results.xlsx",          "test"),
+    "SVM-linear / LOO":           ("svm_linear_loo_results.xlsx",            "LOO"),
 }
 
 METRICS = ["accuracy", "macro_recall", "specificity", "f1", "macro_auc", "balanced_accuracy", "weighted_auc"]
@@ -73,7 +75,7 @@ def plot_metric_bars(df_summary: pd.DataFrame) -> None:
         ax.set_ylim(0, 1)
         ax.tick_params(axis="x", rotation=45)
     sns.despine()
-    fig.suptitle("Comparison: LR vs SVM  ×  7:2:1 split (test) vs LOO", fontsize=13, y=1.02)
+    fig.suptitle("Comparison: LR vs SVM-RBF vs SVM-linear  ×  7:2:1 split (test) vs LOO", fontsize=13, y=1.02)
     fig.tight_layout()
     path = os.path.join(OUTPUT_DIR, "comparison_metrics_bar.png")
     fig.savefig(path, dpi=150, bbox_inches="tight")
@@ -101,7 +103,7 @@ def plot_radar(df_summary: pd.DataFrame) -> None:
     ax.set_xticks(angles[:-1])
     ax.set_xticklabels(labels, fontsize=10)
     ax.set_ylim(0, 1)
-    ax.set_title("Radar Chart: LR vs SVM  ×  7:2:1 split (test) vs LOO", fontsize=11, pad=20)
+    ax.set_title("Radar Chart: LR vs SVM-RBF vs SVM-linear  ×  7:2:1 split (test) vs LOO", fontsize=11, pad=20)
     ax.legend(loc="upper right", bbox_to_anchor=(1.35, 1.15), fontsize=8)
 
     path = os.path.join(OUTPUT_DIR, "comparison_radar.png")

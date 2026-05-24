@@ -44,10 +44,13 @@ def split_feature_columns(
     X: pd.DataFrame,
     max_categories: int = 10,
 ) -> tuple[list[str], list[str]]:
+    # 0/1 binary columns are classified as categorical; after one-hot + drop=0 they become identity (intentional)
     categorical_cols = []
     numeric_cols = []
     for col in X.columns:
         series = X[col]
+        if series.nunique(dropna=True) <= 1:
+            continue  # constant column — no predictive value (e.g. Age=2 for all rows)
         if (
             pd.api.types.is_bool_dtype(series)
             or pd.api.types.is_object_dtype(series)
@@ -79,6 +82,7 @@ def build_preprocessor(
     numeric_cols: list[str],
     categorical_cols: list[str],
     X: pd.DataFrame | None = None,
+    categories=None,
 ) -> ColumnTransformer:
     transformers = []
     if numeric_cols:
@@ -96,6 +100,7 @@ def build_preprocessor(
                     handle_unknown="ignore",
                     sparse_output=False,
                     drop=drop,
+                    categories=categories if categories is not None else "auto",
                 ),
                 categorical_cols,
             )
@@ -108,13 +113,20 @@ def build_model_pipeline(
     estimator,
     numeric_cols: list[str] | None = None,
     categorical_cols: list[str] | None = None,
+    categories=None,
 ) -> Pipeline:
     if numeric_cols is None or categorical_cols is None:
         numeric_cols, categorical_cols = split_feature_columns(X)
     return Pipeline([
-        ("preprocess", build_preprocessor(numeric_cols, categorical_cols, X)),
+        ("preprocess", build_preprocessor(numeric_cols, categorical_cols, X, categories=categories)),
         ("model", estimator),
     ])
+
+
+def compute_categories(X: pd.DataFrame, categorical_cols: list[str]) -> list:
+    enc = OneHotEncoder(sparse_output=False)
+    enc.fit(X[categorical_cols])
+    return list(enc.categories_)
 
 
 def predict_proba_for_classes(model, X, classes=None) -> np.ndarray:
@@ -232,11 +244,42 @@ def compute_metrics(
     }
 
 
+def bootstrap_ci(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    y_prob: np.ndarray,
+    n_bootstrap: int = 1000,
+    ci: float = 0.95,
+    random_state: int = 42,
+    classes=None,
+) -> dict:
+    if classes is None:
+        classes = CLASSES
+    rng = np.random.RandomState(random_state)
+    n = len(y_true)
+    boot_summaries = []
+    for _ in range(n_bootstrap):
+        idx = rng.randint(0, n, n)
+        if len(np.unique(y_true[idx])) < len(classes):
+            continue
+        m = compute_metrics(y_true[idx], y_pred[idx], y_prob[idx], classes)
+        boot_summaries.append(m["summary"])
+    alpha = (1 - ci) / 2
+    return {
+        key: (
+            float(np.percentile([m[key] for m in boot_summaries], alpha * 100)),
+            float(np.percentile([m[key] for m in boot_summaries], (1 - alpha) * 100)),
+        )
+        for key in boot_summaries[0]
+    }
+
+
 def save_results_to_excel(
     metrics: dict,
     filepath: str,
     split_label: str = "",
     extra_metrics: dict | None = None,
+    extra_ci: dict | None = None,
 ) -> None:
     os.makedirs(os.path.dirname(filepath), exist_ok=True)
 
@@ -249,6 +292,10 @@ def save_results_to_excel(
         for lbl, m in extra_metrics.items():
             r = {"split": lbl}
             r.update(m["summary"])
+            if extra_ci and lbl in extra_ci:
+                for metric, (lo, hi) in extra_ci[lbl].items():
+                    r[f"{metric}_ci95_lo"] = lo
+                    r[f"{metric}_ci95_hi"] = hi
             rows.append(r)
     df_summary = pd.DataFrame(rows)
 
