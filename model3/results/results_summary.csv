@@ -1,0 +1,11 @@
+version,minus1_policy,feature_policy,model,tuning_metric,n_samples,n_features,best_score,best_params
+V0,keep -1,numeric,LR,accuracy,714,13,0.5322072293903279,"{'clf__C': 0.01, 'clf__solver': 'lbfgs'}"
+V0,keep -1,numeric,SVM,accuracy,714,13,0.5294297252043731,"{'clf__C': 10.0, 'clf__gamma': 0.01}"
+V1,drop rows with -1,numeric,RF,f1_macro,696,13,0.3321588839069096,"{'max_depth': None, 'min_samples_split': 2, 'n_estimators': 300}"
+V1,drop rows with -1,numeric,SVM,f1_macro,696,13,0.3217194824497417,"{'clf__C': 10.0, 'clf__gamma': 0.1}"
+V1,drop rows with -1,numeric,LR,f1_macro,696,13,0.30334029268224694,"{'clf__C': 1.0, 'clf__solver': 'lbfgs'}"
+V2,mode impute + missing flag,numeric + flag,SVM,f1_macro,714,18,0.3299273593949116,"{'clf__C': 10.0, 'clf__gamma': 'scale'}"
+V2,mode impute + missing flag,numeric + flag,RF,f1_macro,714,18,0.31975178869313703,"{'max_depth': None, 'min_samples_split': 5, 'n_estimators': 300}"
+V2,mode impute + missing flag,numeric + flag,LR,f1_macro,714,18,0.29973199987818155,"{'clf__C': 0.1, 'clf__solver': 'lbfgs'}"
+V3,Refused category,categorical,CatBoost,f1_macro,714,13,0.3289077462709918,"{'depth': 6, 'iterations': 300, 'learning_rate': 0.1}"
+V4,ordinal-mode impute / categorical Refused,ordinal + categorical mix,CatBoost,f1_macro,714,13,0.3276384264708643,"{'depth': 6, 'iterations': 300, 'learning_rate': 0.1}"

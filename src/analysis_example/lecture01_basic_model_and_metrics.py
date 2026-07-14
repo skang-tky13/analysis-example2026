@@ -258,16 +258,8 @@ def run_logistic_regression_demo() -> None:
     print("-" * 80)
     print(results.round(3))
 
-    print("\nInterpretation hints")
-    print("-" * 80)
-    print("1. Accuracy can look high when the majority class is large.")
-    print("2. Macro F1 gives equal importance to each class.")
-    print("3. Balanced Accuracy is useful when class sizes are imbalanced.")
-    print("4. The confusion matrix shows which classes are confused with each other.")
-
-
 def main() -> None:
-    run_linear_regression_demo()
+#    run_linear_regression_demo()
     run_logistic_regression_demo()
 
 

@@ -1,0 +1,16 @@
+model,best_score,best_params
+model_catboost_baseline,0.5378213335959814,"{'clf__depth': 6, 'clf__iterations': 300, 'clf__learning_rate': 0.01}"
+model_xgboost_baseline,0.5322564759184478,"{'clf__learning_rate': 0.01, 'clf__max_depth': 6, 'clf__n_estimators': 100}"
+model_svm_rbf_baseline,0.5294297252043731,"{'clf__C': 10, 'clf__gamma': 0.01}"
+model_svm_linear_baseline,0.5210085688958929,{'clf__C': 0.01}
+model_random_forest_baseline,0.5140057125972619,"{'clf__max_depth': 10, 'clf__min_samples_split': 2, 'clf__n_estimators': 300}"
+model_xgboost_smote,0.4524475524475525,"{'clf__learning_rate': 0.1, 'clf__max_depth': 6, 'clf__n_estimators': 300}"
+model_mlp_baseline,0.44397714961095247,"{'clf__alpha': 0.001, 'clf__hidden_layer_sizes': (50, 50), 'clf__learning_rate_init': 0.01}"
+model_random_forest_class_weight,0.4411503988968778,"{'clf__max_depth': None, 'clf__min_samples_split': 2, 'clf__n_estimators': 300}"
+model_random_forest_smote,0.4299615877080666,"{'clf__max_depth': None, 'clf__min_samples_split': 2, 'clf__n_estimators': 100}"
+model_catboost_smote,0.42580518073475815,"{'clf__depth': 6, 'clf__iterations': 300, 'clf__learning_rate': 0.1}"
+model_mlp_smote,0.40899241603466957,"{'clf__alpha': 0.0001, 'clf__hidden_layer_sizes': (50,), 'clf__learning_rate_init': 0.01}"
+model_svm_rbf_class_weight,0.40633310351620205,"{'clf__C': 0.1, 'clf__gamma': 0.01}"
+model_svm_rbf_smote,0.3473259135230966,"{'clf__C': 10, 'clf__gamma': 'scale'}"
+model_svm_linear_class_weight,0.3458682162907515,{'clf__C': 10}
+model_svm_linear_smote,0.340273810696346,{'clf__C': 0.1}
